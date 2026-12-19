@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CliffRSI-Agent Workbench — Pass–Fail Cliff Bisection &amp; Stepping</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --card: #ffffff;
+      --border: #dce2ec;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --primary: #3730a3;
+      --primary-soft: #eef2ff;
+      --pass: #047857;
+      --pass-bg: #ecfdf5;
+      --pass-border: #6ee7b7;
+      --fail: #b91c1c;
+      --fail-bg: #fef2f2;
+      --fail-border: #fca5a5;
+      --warn: #b45309;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --mono: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    header {
+      background: #ffffff;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-logo {
+      width: 30px;
+      height: 30px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #312e81 0%, #4f46e5 60%, #059669 100%);
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: -0.5px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    .brand .subtitle {
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ctrl-group {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ctrl-group label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--subtle);
+    }
+    select, input[type="number"] {
+      padding: 5px 8px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-size: 12px;
+      background: #fff;
+      color: var(--text);
+      font-weight: 500;
+    }
+    button {
+      padding: 7px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: #312e81; }
+    .btn-secondary {
+      background: var(--primary-soft);
+      color: var(--primary);
+      border-color: #c7d2fe;
+    }
+    .btn-secondary:hover { background: #e0e7ff; }
+    .btn-warn {
+      background: var(--warn-bg);
+      color: var(--warn);
+      border-color: var(--warn-border);
+    }
+    .kpi-strip {
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .kpi-pills {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+    .pill.pass { background: var(--pass-bg); color: var(--pass); border-color: var(--pass-border); }
+    .pill.fail { background: var(--fail-bg); color: var(--fail); border-color: var(--fail-border); }
+    .pill.warn { background: var(--warn-bg); color: var(--warn); border-color: var(--warn-border); }
+    .pill.indigo { background: var(--primary-soft); color: var(--primary); border-color: #c7d2fe; }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.06fr 0.94fr;
+      gap: 12px;
+      padding: 12px 18px 18px;
+      max-width: 1680px;
+      margin: 0 auto;
+    }
+    .panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .panel-head {
+      padding: 9px 13px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-head h2 {
+      margin: 0;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 19px;
+      height: 19px;
+      border-radius: 5px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .panel-body {
+      padding: 11px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    /* Clause Lattice */
+    .lattice-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+    }
+    .c-node {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 700;
+      border: 1.5px solid var(--border-strong);
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+      position: relative;
+    }
+    .c-node.pass-prefix {
+      background: var(--pass-bg);
+      border-color: #10b981;
+      color: var(--pass);
+    }
+    .c-node.cliff-target {
+      background: var(--fail-bg);
+      border-color: #ef4444;
+      color: var(--fail);
+      box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.16);
+    }
+    .c-node.bridged-node {
+      background: #eef2ff;
+      border-color: #4f46e5;
+      color: #3730a3;
+    }
+    .arrow-sep {
+      color: #94a3b8;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .clause-box {
+      font-size: 11.8px;
+      padding: 7px 10px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--primary);
+      border-radius: 6px;
+    }
+    .probe-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11.5px;
+    }
+    .probe-table th {
+      text-align: left;
+      padding: 5px 7px;
+      background: #f1f5f9;
+      color: var(--muted);
+      font-weight: 700;
+      border-bottom: 1px solid var(--border);
+    }
+    .probe-table td {
+      padding: 5px 7px;
+      border-bottom: 1px solid #eef2f6;
+      vertical-align: top;
+    }
+    .mono { font-family: var(--mono); font-size: 11px; }
+
+    /* Divergence Viewer */
+    .cliff-tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .cliff-tab {
+      padding: 4px 9px;
+      font-size: 11.5px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .cliff-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .div-banner {
+      padding: 8px 10px;
+      border-radius: 7px;
+      background: #fffbeb;
+      border: 1px solid #fcd34d;
+      color: #92400e;
+      font-size: 11.8px;
+    }
+    .diff-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .code-pane {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.42;
+      max-height: 195px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .pane-label {
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    textarea.code-editor {
+      width: 100%;
+      min-height: 175px;
+      background: #0f172a;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-family: var(--mono);
+      font-size: 11px;
+      line-height: 1.42;
+      resize: vertical;
+    }
+
+    /* Skill Cards */
+    .skill-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 230px;
+      overflow: auto;
+    }
+    .skill-card {
+      border: 1px solid #c7d2fe;
+      background: #f8faff;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 11.6px;
+    }
+    .skill-card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 5px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .skill-row { margin: 2px 0; }
+    .skill-tag {
+      display: inline-block;
+      min-width: 52px;
+      font-weight: 700;
+      font-size: 10.5px;
+      text-transform: uppercase;
+    }
+    .tag-when { color: #3730a3; }
+    .tag-avoid { color: #b91c1c; }
+    .tag-do { color: #047857; }
+    .transfer-box {
+      border-top: 1px dashed var(--border-strong);
+      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .status-toast {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+    /* High-legibility compact presentation mode (?compact=1) */
+    body.compact header { padding: 5px 10px; gap: 6px; }
+    body.compact .brand h1 { font-size: 16.5px; }
+    body.compact .brand .subtitle { display: none; }
+    body.compact .ctrl-group label { font-size: 11px; }
+    body.compact select, body.compact button { font-size: 13px; padding: 4px 8px; }
+    body.compact #sel-task { max-width: 195px; }
+    body.compact .kpi-strip { padding: 4px 10px; gap: 6px; }
+    body.compact #status-toast { display: none; }
+    body.compact .pill { font-size: 13px; padding: 2px 7px; }
+    body.compact .grid { padding: 6px 10px 8px; gap: 7px; grid-template-columns: 1.02fr 0.98fr; }
+    body.compact .panel-head { padding: 5px 9px; }
+    body.compact .panel-head h2 { font-size: 14.5px; }
+    body.compact .panel-body { padding: 6px 9px; gap: 5px; }
+    body.compact .lattice-row { padding: 4px 6px; gap: 3px; }
+    body.compact .arrow-sep { font-size: 12px; }
+    body.compact .c-node { font-size: 13px; padding: 2px 5px; }
+    body.compact .clause-box { font-size: 13.4px; padding: 4px 7px; line-height: 1.26; }
+    body.compact .probe-table { font-size: 13.2px; }
+    body.compact .mono { font-size: 13px; }
+    body.compact .probe-table th, body.compact .probe-table td { padding: 3px 5px; line-height: 1.24; }
+    body.compact .div-banner { font-size: 13.4px; padding: 4px 7px; line-height: 1.26; }
+    body.compact .pane-label { font-size: 13px; }
+    body.compact .code-pane { font-size: 13px; line-height: 1.26; max-height: 128px; padding: 5px 7px; }
+    body.compact textarea.code-editor { font-size: 13px; line-height: 1.25; min-height: 74px; max-height: 76px; padding: 5px 7px; }
+    body.compact .skill-card { font-size: 13.2px; padding: 5px 7px; line-height: 1.26; }
+    body.compact .skill-tag { font-size: 12.5px; min-width: 48px; }
+    body.compact #hitl-alert { display: none; }
+    body.compact #checker-hint { font-size: 12.2px; }
+    body.compact .transfer-box strong { font-size: 13px !important; }
+
+    /* Ultra-legible print screenshot mode (?paper=1 at 780px viewport -> 6.6-7.3pt physical printed text, zero truncation) */
+    body.paper header { padding: 2.5px 6px; gap: 3px; flex-wrap: nowrap; justify-content: space-between; }
+    body.paper .brand { gap: 4px; flex-shrink: 0; }
+    body.paper .brand-logo { width: 18px; height: 18px; font-size: 10px; border-radius: 4px; }
+    body.paper .brand h1 { font-size: 13px; white-space: nowrap; }
+    body.paper .brand .subtitle { display: none; }
+    body.paper .controls { gap: 2.5px; flex-wrap: nowrap; min-width: 0; }
+    body.paper .ctrl-group label { display: none; }
+    body.paper select, body.paper button { font-size: 11.6px; padding: 1.5px 4px; border-radius: 4px; white-space: nowrap; max-width: none; }
+    body.paper .kpi-strip { padding: 2px 6px; gap: 3.5px; flex-wrap: nowrap; overflow: hidden; }
+    body.paper #kpi-pills { display: flex; align-items: center; gap: 3.5px; flex-wrap: nowrap; }
+    body.paper #kpi-pills .pill.indigo { display: none; }
+    body.paper #status-toast { display: none; }
+    body.paper .pill { font-size: 11.6px; padding: 1px 5px; white-space: nowrap; }
+    body.paper .grid { padding: 3.5px 6px 4px; gap: 4.5px; grid-template-columns: 1.02fr 0.98fr; }
+    body.paper .panel, body.paper .diff-cols > div { min-width: 0; overflow: hidden; }
+    body.paper .panel-head { padding: 2.5px 6px; gap: 4px; }
+    body.paper .panel-head h2 { font-size: 12px; gap: 4px; white-space: nowrap; min-width: 0; }
+    body.paper .step-num { width: 15px; height: 15px; font-size: 10px; border-radius: 4px; flex-shrink: 0; }
+    body.paper .badge-soft, body.paper .cliff-tab { font-size: 11.2px; padding: 1px 4px; white-space: nowrap; flex-shrink: 0; }
+    body.paper .panel-body { padding: 3.5px 5.5px; gap: 3px; min-width: 0; }
+    body.paper .lattice-row { padding: 2px 4px; gap: 1.5px; flex-wrap: nowrap; }
+    body.paper .arrow-sep { font-size: 9.5px; }
+    body.paper .c-node { font-size: 11.5px; padding: 1px 3px; border-radius: 4px; }
+    body.paper .clause-box { font-size: 11.5px; padding: 2px 5px; line-height: 1.15; }
+    body.paper .probe-table { font-size: 11.5px; width: 100%; table-layout: auto; }
+    body.paper .mono { font-size: 11.4px; }
+    body.paper .probe-table th, body.paper .probe-table td { padding: 1.5px 3px; line-height: 1.13; }
+    body.paper .div-banner { font-size: 11.5px; padding: 2px 5px; line-height: 1.15; }
+    body.paper .diff-cols { gap: 4px; }
+    body.paper .pane-label { font-size: 11.2px; white-space: nowrap; gap: 3px; }
+    body.paper #prefix-label, body.paper #final-verdict-label { display: none; }
+    body.paper .code-pane { font-size: 11.3px; line-height: 1.14; max-height: 54px; padding: 2.5px 5px; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+    body.paper textarea.code-editor { font-size: 11.4px; line-height: 1.14; min-height: 32px; max-height: 34px; padding: 2.5px 5px; overflow: hidden; }
+    body.paper .skill-card { font-size: 11.4px; padding: 2.5px 5px; line-height: 1.15; }
+    body.paper .skill-card-head { margin-bottom: 1px; }
+    body.paper .skill-row { margin: 1px 0; }
+    body.paper .skill-tag { font-size: 10.8px; min-width: 38px; }
+    body.paper #hitl-alert { display: none; }
+    body.paper #checker-hint { font-size: 11.2px; }
+    body.paper .transfer-box { padding-top: 2px; gap: 2px; flex-wrap: nowrap; }
+    body.paper .transfer-box > div:first-child { gap: 2px !important; flex-wrap: nowrap !important; }
+    body.paper #sel-transfer-model, body.paper #sel-transfer-task { padding: 1.5px 2px; font-size: 11px; }
+    body.paper #btn-transfer-test { padding: 1.5px 4px !important; font-size: 11px; }
+    body.paper #transfer-result { font-size: 11px; flex-shrink: 0; }
+    body.paper .transfer-box strong { font-size: 11.2px !important; white-space: nowrap; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-logo">CR</div>
+      <div>
+        <h1>CliffRSI-Agent Interactive Workbench</h1>
+        <div class="subtitle">Self-Improving Agents via Pass–Fail Clause Bisection, Self-Scaffolded Stepping &amp; Contrastive Skill Compilation</div>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="ctrl-group">
+        <label>Domain</label>
+        <select id="sel-domain"></select>
+      </div>
+      <div class="ctrl-group">
+        <label>Open-Weight Model</label>
+        <select id="sel-model">
+          <option value="qwen3.8-27b">Qwen3.8-27B (H100 vLLM)</option>
+          <option value="inkling-2-mini">Inkling-2-Mini (H100 vLLM)</option>
+          <option value="qwen3.6-35b-a3b">Qwen3.6-35B-A3B (H100 vLLM)</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Method / Verifier</label>
+        <select id="sel-method">
+          <option value="cliffrsi_sandbox">CliffRSI-Agent (Sandbox Verifier · Bisect)</option>
+          <option value="cliffrsi_cold_start">CliffRSI-Agent (Cold-Start Self-Check · Bisect)</option>
+          <option value="ablation_linear">Ablation: Linear O(K) Stepping</option>
+          <option value="ablation_single_clause">Ablation: Single-Clause Probing</option>
+          <option value="ablation_no_scaffold">Ablation: w/o Contrastive Scaffold</option>
+          <option value="ablation_no_gate">Ablation: w/o Two-Level Gate</option>
+          <option value="exec_retry">Baseline: Exec-Retry</option>
+          <option value="ladder_decomp">Baseline: LADDER-Decomp</option>
+          <option value="reflexion_expel">Baseline: Reflexion + ExpeL</option>
+          <option value="zero_shot">Baseline: Zero-Shot</option>
+        </select>
+      </div>
+      <div class="ctrl-group">
+        <label>Task Instance (K = 8 Clauses)</label>
+        <select id="sel-task"></select>
+      </div>
+      <button class="btn-secondary" id="btn-replay">Load Cached Trace</button>
+      <button class="btn-primary" id="btn-live">Run Live Bisection</button>
+    </div>
+  </header>
+
+  <div class="kpi-strip">
+    <div class="kpi-pills" id="kpi-pills">
+      <span class="pill indigo">Loading benchmark catalog...</span>
+    </div>
+    <div class="status-toast" id="status-toast">Workbench ready</div>
+  </div>
+
+  <div class="grid">
+    <!-- PANEL 1: Clause Lattice & Bolzano Bisection -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span class="step-num">1</span> Requirement Clause Lattice (K = 8) &amp; Bolzano Bisection Trace</h2>
+        <span class="pill indigo" id="probe-complexity-badge">≤ ⌈log₂ K⌉ = 3 probes / cliff</span>
+      </div>
+      <div class="panel-body">
+        <div class="lattice-row" id="clause-lattice"></div>
+        <div class="clause-box" id="selected-clause-desc">Click any clause pill above to inspect its exact requirement specification.</div>
+        <div style="overflow-x:auto;">
+          <table class="probe-table">
+            <thead>
+              <tr>
+                <th>Probe</th>
+                <th>Tested Subset P ∪ R₁</th>
+                <th>Verdict</th>
+                <th>Bisection Action</th>
+                <th>Diagnostic Signal</th>
+              </tr>
+            </thead>
+            <tbody id="probe-tbody">
+              <tr><td colspan="5" style="color:#64748b;">Select a run or click "Load Cached Trace" to inspect bisection probes.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 2: Contrastive Trajectory Divergence & Stepping -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span class="step-num">2</span> Contrastive Trajectory Divergence (τ⁺ vs. τ⁻ vs. Bridged τ̂⁺)</h2>
+        <div class="cliff-tabs" id="cliff-tabs"></div>
+      </div>
+      <div class="panel-body">
+        <div class="div-banner" id="div-banner">
+          Pinpointed 1-clause boundary (P, f*) isolates the exact step where adding f* breaks the agent's own passing trajectory τ⁺.
+        </div>
+        <div class="diff-cols">
+          <div>
+            <div class="pane-label">
+              <span style="color:var(--pass);">Scaffold τ⁺(P) &amp; Failing τ⁻(P ∪ {f*})</span>
+              <span class="mono" id="prefix-label">P = []</span>
+            </div>
+            <div class="code-pane" id="pane-pos">No trace loaded yet.</div>
+          </div>
+          <div>
+            <div class="pane-label">
+              <span style="color:var(--primary);">Stepped Bridge τ̂⁺(P ∪ {f*}) &amp; Final T(F)</span>
+              <span class="mono" id="final-verdict-label">Ready</span>
+            </div>
+            <div class="code-pane" id="pane-final">No trace loaded yet.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 3: Cold-Start Python Self-Check Inspector & 1-Clause HITL Repair -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span class="step-num">3</span> Cold-Start Worker Self-Check Inspector &amp; 1-Clause Repair</h2>
+        <span class="pill" id="check-status-pill">Verifier Ready</span>
+      </div>
+      <div class="panel-body">
+        <div id="hitl-alert" style="font-size:11.6px;color:var(--muted);">
+          In Cold-Start mode, the agent synthesizes isolated <code>self_check(clause_id, output, context)</code> assertions. If a noisy check stalls bisection, edit that single branch below and re-run without labeling trajectories.
+        </div>
+        <textarea class="code-editor" id="checker-editor" spellcheck="false"># Executable per-clause Python check assertions appear here in Cold-Start mode (or click "Run Live Bisection" in Cold-Start mode).</textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span class="mono" style="color:var(--subtle);" id="checker-hint">Zero trajectory labels needed: repair 1 isolated check branch.</span>
+          <div style="display:flex;gap:6px;">
+            <button class="btn-secondary" id="btn-test-check">Test Check (~0.5s)</button>
+            <button class="btn-warn" id="btn-rerun-check">Re-Run Evolution</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PANEL 4: Contrastive Cliff Skill Bank & Cross-Model Transfer -->
+    <section class="panel">
+      <div class="panel-head">
+        <h2><span class="step-num">4</span> Admission-Gated Contrastive Cliff Skill Bank</h2>
+        <div style="display:flex;gap:6px;">
+          <button class="btn-secondary" id="btn-reset-session" style="padding:4px 8px;font-size:11px;">Reset Session</button>
+          <button class="btn-secondary" id="btn-export-skills" style="padding:4px 9px;font-size:11px;">Export Skills JSON</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <div class="skill-list" id="skill-list">
+          <div style="color:#64748b;font-size:12px;">Compiled Contrastive Cliff Skills (WHEN / AVOID / DO) from this cell appear here.</div>
+        </div>
+        <div class="transfer-box">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:11.5px;">Cross-Model Transfer Probe:</strong>
+            <select id="sel-transfer-model">
+              <option value="inkling-2-mini">Target: Inkling-2-Mini</option>
+              <option value="qwen3.6-35b-a3b">Target: Qwen3.6-35B-A3B</option>
+              <option value="qwen3.8-27b">Target: Qwen3.8-27B</option>
+            </select>
+            <select id="sel-transfer-task"></select>
+            <button class="btn-secondary" id="btn-transfer-test" style="padding:5px 10px;">Test Held-Out Transfer</button>
+          </div>
+          <div id="transfer-result" class="mono" style="font-weight:700;color:var(--primary);">Ready</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    let CATALOG = null;
+    let CURRENT_TASK_META = null;
+    let CURRENT_RESULT = null;
+    let CURRENT_SKILLS = [];
+    let ACTIVE_CLIFF_IDX = 0;
+    let IS_BUSY = false;
+    let REPLAY_SEQ = 0;
+    let REPLAY_ABORT = null;
+
+    const LIVE_SUPPORTED_METHODS = new Set([
+      'cliffrsi_sandbox',
+      'cliffrsi_cold_start',
+      'ablation_linear',
+      'ablation_single_clause',
+      'ablation_no_scaffold',
+      'ablation_no_gate',
+    ]);
+
+    const elDomain = document.getElementById('sel-domain');
+    const elModel = document.getElementById('sel-model');
+    const elMethod = document.getElementById('sel-method');
+    const elTask = document.getElementById('sel-task');
+    const elTransferTask = document.getElementById('sel-transfer-task');
+    const elToast = document.getElementById('status-toast');
+
+    function esc(s) {
+      return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function cancelPendingReplay() {
+      REPLAY_SEQ += 1;
+      if (REPLAY_ABORT) {
+        REPLAY_ABORT.abort();
+        REPLAY_ABORT = null;
+      }
+    }
+
+    function getLoadedCandidateBundle() {
+      if (!CURRENT_RESULT || CURRENT_RESULT.task_id !== elTask.value) return null;
+      const tr = CURRENT_RESULT.final_trace || CURRENT_RESULT.initial_trace || null;
+      if (!tr || tr.final_output === undefined || tr.final_output === null) return null;
+      const activeClauses = Array.isArray(tr.active_clauses)
+        ? tr.active_clauses
+        : (Array.isArray(tr.active_clause_ids)
+            ? tr.active_clause_ids
+            : (tr.final_output && typeof tr.final_output === 'object' && Array.isArray(tr.final_output.active_clauses)
+                ? tr.final_output.active_clauses
+                : null));
+      return { output: tr.final_output, activeClauses };
+    }
+
+    function syncLiveMethodButtons() {
+      const btnLive = document.getElementById('btn-live');
+      if (btnLive) {
+        const isLiveSupported = LIVE_SUPPORTED_METHODS.has(elMethod.value);
+        const isPaper = document.body.classList.contains('paper');
+        btnLive.disabled = IS_BUSY || !isLiveSupported;
+        btnLive.textContent = isLiveSupported ? (isPaper ? 'Run Live' : 'Run Live Bisection') : 'Replay-Only Baseline';
+        btnLive.title = isLiveSupported
+          ? 'Execute live CliffRSI-Agent evolution over SSE'
+          : 'Selected baseline is replay-only; switch Method to a CliffRSI-Agent mode for live execution.';
+      }
+      const btnCheck = document.getElementById('btn-test-check');
+      if (btnCheck) {
+        const hasCandidate = Boolean(getLoadedCandidateBundle());
+        btnCheck.disabled = IS_BUSY || !hasCandidate;
+        btnCheck.title = hasCandidate
+          ? 'Run isolated Python worker check (~0.5s typical, 2.5s cap) on the active trace'
+          : 'Load or run a trace for the selected task before testing self_check.';
+      }
+    }
+
+    function setBusy(flag) {
+      IS_BUSY = flag;
+      for (const id of ['btn-live', 'btn-test-check', 'btn-rerun-check', 'btn-transfer-test', 'btn-replay', 'btn-reset-session', 'sel-domain', 'sel-model', 'sel-method', 'sel-task']) {
+        const el = document.getElementById(id);
+        if (el) el.disabled = flag;
+      }
+      if (!flag) syncLiveMethodButtons();
+    }
+
+    function compactTraceView(raw) {
+      if (!raw) return '(none)';
+      const idx = raw.indexOf('Mutations:');
+      if (idx !== -1) {
+        const notes = raw.slice(0, idx).replace(/^Notes:\s*/i, '').trim();
+        const mutBlock = raw.slice(idx).trim();
+        const keyLines = notes.split('\n').filter(ln => /refund|tax|C[1-8]|Key insight|Cash|promo|restock/i.test(ln)).slice(-4).join('\n');
+        return (keyLines ? keyLines + '\n' : '') + mutBlock;
+      }
+      return raw.slice(0, 900);
+    }
+
+    function extractBridgedHeadline(bridgedStr) {
+      if (!bridgedStr) return '';
+      const m = bridgedStr.match(/issue_refund\(\{"amount_cents":\s*(\d+)\}\)/);
+      if (m) return ` Stepped τ̂⁺(P ∪ {f*}) executed \`issue_refund({"amount_cents": ${m[1]}})\`.`;
+      return '';
+    }
+
+    async function init() {
+      const r = await fetch('/api/catalog');
+      CATALOG = await r.json();
+      if (Array.isArray(CATALOG.models) && CATALOG.models.length > 0) {
+        const existingVals = new Set(Array.from(elModel.options).map(o => o.value));
+        const xferEl = document.getElementById('sel-transfer-model');
+        const existingXfer = new Set(Array.from(xferEl.options).map(o => o.value));
+        for (const m of CATALOG.models) {
+          if (!existingVals.has(m)) {
+            const opt = document.createElement('option');
+            opt.value = m;
+            opt.textContent = m;
+            elModel.insertBefore(opt, elModel.firstChild);
+            elModel.value = m;
+          }
+          if (!existingXfer.has(m)) {
+            const xopt = document.createElement('option');
+            xopt.value = m;
+            xopt.textContent = `Target: ${m}`;
+            xferEl.insertBefore(xopt, xferEl.firstChild);
+          }
+        }
+      }
+      elDomain.innerHTML = Object.entries(CATALOG.domains)
+        .map(([k, v]) => `<option value="${k}">${esc(v.label)}</option>`)
+        .join('');
+      populateTasks();
+      const params = new URLSearchParams(window.location.search);
+      const isPaper = params.get('paper') === '1';
+      if (params.get('compact') === '1') {
+        document.body.classList.add('compact');
+      }
+      if (isPaper) {
+        document.body.classList.add('paper');
+        document.querySelector('.brand h1').textContent = 'CliffRSI-Agent';
+        elDomain.innerHTML = Object.entries(CATALOG.domains)
+          .map(([k, v]) => `<option value="${k}">${esc(v.label.split(' ')[0])}</option>`)
+          .join('');
+        populateTasks();
+        Array.from(elModel.options).forEach(o => { o.textContent = o.textContent.split(' (')[0]; });
+        Array.from(elMethod.options).forEach(o => {
+          if (o.value === 'cliffrsi_sandbox') o.textContent = 'CliffRSI-Agent (Sandbox)';
+          if (o.value === 'cliffrsi_cold_start') o.textContent = 'CliffRSI-Agent (Cold-Start)';
+        });
+        const h2s = document.querySelectorAll('.panel-head h2');
+        if (h2s[0]) h2s[0].innerHTML = '<span class="step-num">1</span> Clause Lattice (K = 8) &amp; Bisection';
+        if (h2s[1]) h2s[1].innerHTML = '<span class="step-num">2</span> Contrastive Trajectory Divergence';
+        if (h2s[2]) h2s[2].innerHTML = '<span class="step-num">3</span> Cold-Start Self-Check Inspector';
+        if (h2s[3]) h2s[3].innerHTML = '<span class="step-num">4</span> Gated Contrastive Skill Bank';
+        const pLabels = document.querySelectorAll('.pane-label > span:first-child');
+        if (pLabels[0]) pLabels[0].textContent = 'Scaffold τ⁺(P) & Failing τ⁻';
+        if (pLabels[1]) pLabels[1].textContent = 'Stepped Bridge τ̂⁺ & T(F)';
+        const ths = document.querySelectorAll('.probe-table th');
+        if (ths[1]) ths[1].textContent = 'Subset P∪R₁';
+        if (ths[3]) ths[3].textContent = 'Action';
+        document.getElementById('btn-replay').textContent = 'Replay';
+        document.getElementById('btn-live').textContent = 'Run Live';
+        document.getElementById('btn-rerun-check').textContent = 'Re-Run';
+        document.getElementById('btn-reset-session').textContent = 'Reset';
+        document.getElementById('btn-export-skills').textContent = 'Export JSON';
+        document.getElementById('btn-transfer-test').textContent = 'Run Probe';
+        document.getElementById('checker-hint').textContent = 'Repair 1 isolated clause check branch.';
+        const tbStrong = document.querySelector('.transfer-box strong');
+        if (tbStrong) tbStrong.textContent = 'Transfer:';
+        Array.from(document.getElementById('sel-transfer-model').options).forEach(o => {
+          o.textContent = o.textContent.replace('Target: ', '');
+        });
+      }
+      if (params.get('domain') && CATALOG.domains[params.get('domain')]) {
+        elDomain.value = params.get('domain');
+        populateTasks();
+      }
+      if (params.get('model')) elModel.value = params.get('model');
+      if (params.get('method')) elMethod.value = params.get('method');
+      if (params.get('task')) {
+        elTask.value = params.get('task');
+      } else if (elDomain.value === 'opsflow') {
+        elTask.value = 'ops_train_02';
+      }
+
+      elDomain.addEventListener('change', () => { populateTasks(); loadReplay(); });
+      elModel.addEventListener('change', loadReplay);
+      elMethod.addEventListener('change', () => { syncLiveMethodButtons(); loadReplay(); });
+      elTask.addEventListener('change', loadReplay);
+      document.getElementById('btn-replay').addEventListener('click', loadReplay);
+      document.getElementById('btn-live').addEventListener('click', () => runLive(false));
+      document.getElementById('btn-test-check').addEventListener('click', runIsolatedCheckTest);
+      document.getElementById('btn-rerun-check').addEventListener('click', () => runLive(true));
+      document.getElementById('btn-transfer-test').addEventListener('click', runTransferProbe);
+      document.getElementById('btn-export-skills').addEventListener('click', exportSkills);
+      document.getElementById('btn-reset-session').addEventListener('click', resetSessionBank);
+      syncLiveMethodButtons();
+      await loadReplay();
+    }
+
+    function populateTasks() {
+      const dom = elDomain.value;
+      const info = CATALOG.domains[dom];
+      const isPaper = document.body.classList.contains('paper');
+      elTask.innerHTML = [
+        ...info.train_tasks.map(t => `<option value="${t.task_id}">${isPaper ? t.task_id : `[Train] ${t.task_id}: ${esc(t.title)}`}</option>`),
+        ...info.test_tasks.map(t => `<option value="${t.task_id}">${isPaper ? t.task_id : `[Held-Out] ${t.task_id}: ${esc(t.title)}`}</option>`)
+      ].join('');
+      elTransferTask.innerHTML = info.test_tasks
+        .map(t => `<option value="${t.task_id}">${t.task_id}</option>`)
+        .join('');
+    }
+
+    async function runIsolatedCheckTest() {
+      if (IS_BUSY) return;
+      const dom = elDomain.value;
+      const tid = elTask.value;
+      const code = document.getElementById('checker-editor').value || '';
+      const bundle = getLoadedCandidateBundle();
+      const hintEl = document.getElementById('checker-hint');
+      if (!bundle) {
+        hintEl.textContent = 'Load or run a trace for the selected task first.';
+        return;
+      }
+      setBusy(true);
+      try {
+        const resp = await fetch('/api/test_checker', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            domain: dom,
+            task_id: tid,
+            checker_code: code,
+            candidate_output: bundle.output,
+            active_clauses: bundle.activeClauses
+          })
+        });
+        if (!resp.ok) {
+          hintEl.textContent = `Worker check HTTP ${resp.status}`;
+          return;
+        }
+        const data = await resp.json();
+        const toTag = data.deadline_exceeded
+          ? ' [2.5s cap hit]'
+          : (data.timed_out ? ' [1.0s branch timeout]' : '');
+        hintEl.textContent = `Worker (${data.latency_ms}ms)${toTag}: PASS=[${data.passed_clauses.join(',')}] FAIL=[${data.failed_clauses.join(',')}]`;
+        elToast.textContent = hintEl.textContent;
+      } catch (err) {
+        hintEl.textContent = `Worker check error: ${err}`;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function resetSessionBank() {
+      if (IS_BUSY) return;
+      cancelPendingReplay();
+      const vmode = elMethod.value.includes('cold_start') ? 'cold_start' : 'sandbox';
+      try {
+        await fetch('/api/reset_session', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ domain: elDomain.value, model: elModel.value, verifier_mode: vmode })
+        });
+        CURRENT_RESULT = null;
+        CURRENT_SKILLS = [];
+        ACTIVE_CLIFF_IDX = 0;
+        renderEmptyWithMeta(`Cleared live session skill bank and solved anchors for ${elModel.value} / ${elDomain.value} (${vmode}).`);
+        elToast.textContent = `Cleared live session skill bank and solved anchors for ${elModel.value} / ${elDomain.value} (${vmode}).`;
+      } catch (err) {
+        elToast.textContent = `Reset error: ${err}`;
+      }
+    }
+
+    async function loadReplay() {
+      if (IS_BUSY) return;
+      cancelPendingReplay();
+      const reqSeq = REPLAY_SEQ;
+      const ctrl = new AbortController();
+      REPLAY_ABORT = ctrl;
+      const dom = elDomain.value;
+      const model = elModel.value;
+      const method = elMethod.value;
+      const tid = elTask.value;
+      const domInfo = CATALOG.domains[dom];
+      const selectedTaskMeta = [...domInfo.train_tasks, ...domInfo.test_tasks].find(x => x.task_id === tid);
+      elToast.textContent = `Loading ${model} · ${dom} · ${method} · ${tid}...`;
+      try {
+        const resp = await fetch(
+          `/api/replay?model=${encodeURIComponent(model)}&domain=${encodeURIComponent(dom)}&method=${encodeURIComponent(method)}&task_id=${encodeURIComponent(tid)}`,
+          { signal: ctrl.signal }
+        );
+        if (reqSeq !== REPLAY_SEQ) return;
+        if (!resp.ok) {
+          CURRENT_TASK_META = selectedTaskMeta;
+          CURRENT_RESULT = null;
+          CURRENT_SKILLS = [];
+          renderEmptyWithMeta(`No cached run for ${model} / ${dom} / ${method}; switch to a CliffRSI-Agent mode or click "Run Live Bisection".`);
+          return;
+        }
+        const data = await resp.json();
+        if (reqSeq !== REPLAY_SEQ) return;
+        CURRENT_TASK_META = data.task_meta;
+        CURRENT_RESULT = data.result;
+        CURRENT_SKILLS = data.skill_bank || [];
+        ACTIVE_CLIFF_IDX = 0;
+        renderAll(data.cell_metrics);
+        elToast.textContent = `Loaded verified run: ${model} | ${dom} | ${method} | ${tid}`;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        if (reqSeq !== REPLAY_SEQ) return;
+        CURRENT_TASK_META = selectedTaskMeta;
+        CURRENT_RESULT = null;
+        CURRENT_SKILLS = [];
+        renderEmptyWithMeta(`Error loading replay: ${err}`);
+        elToast.textContent = `Error loading replay: ${err}`;
+      } finally {
+        if (REPLAY_ABORT === ctrl) REPLAY_ABORT = null;
+      }
+    }
+
+    function renderLiveStreamState(liveState) {
+      if (!CURRENT_TASK_META) return;
+      const baseText = liveState.basePassed === null ? 'BASE = …' : (liveState.basePassed ? 'BASE = 1' : 'BASE = 0');
+      const baseCls = liveState.basePassed === null ? 'c-node' : (liveState.basePassed ? 'c-node pass-prefix' : 'c-node cliff-target');
+      const fullText = liveState.fullPassed === null ? 'FULL = …' : (liveState.fullPassed ? 'FULL = 1' : 'FULL = 0');
+      const fullCls = liveState.fullPassed === null ? 'c-node' : (liveState.fullPassed ? 'c-node pass-prefix' : 'c-node cliff-target');
+      const prefixSet = new Set(liveState.passingBase || []);
+      const bridgedSet = new Set(liveState.bridgedClauses || []);
+
+      document.getElementById('kpi-pills').innerHTML = `
+        <span class="pill indigo">Streaming Live SSE</span>
+        <span class="pill">Rollouts: ${liveState.rollouts} / 16</span>
+        <span class="pill">Live Probes: ${liveState.probes.length}</span>
+      `;
+
+      const lat = document.getElementById('clause-lattice');
+      lat.innerHTML = `<span class="${baseCls}">${baseText}</span>` +
+        CURRENT_TASK_META.clauses.map(c => {
+          let cls = 'c-node';
+          if (c.clause_id === liveState.cliffClause) cls += ' cliff-target';
+          else if (bridgedSet.has(c.clause_id)) cls += ' bridged-node';
+          else if (prefixSet.has(c.clause_id)) cls += ' pass-prefix';
+          return `<span class="arrow-sep">→</span><span class="${cls}" data-cid="${c.clause_id}">${c.clause_id}</span>`;
+        }).join('') +
+        `<span class="arrow-sep">→</span><span class="${fullCls}">${fullText}</span>`;
+      bindClauseClicks();
+
+      if (liveState.probes.length > 0) {
+        document.getElementById('probe-tbody').innerHTML = liveState.probes.map(p => `
+          <tr>
+            <td class="mono">#${p.probe_index}</td>
+            <td class="mono">{${(p.tested_clauses || []).join(', ')}}</td>
+            <td><span class="pill ${p.passed ? 'pass' : 'fail'}" style="padding:1px 7px;font-size:10.5px;">${p.passed ? 'PASS (1)' : 'FAIL (0)'}</span></td>
+            <td class="mono">${esc(p.action_taken)}</td>
+            <td style="color:#475569;">${esc((p.feedback || '').slice(0, 120))}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    async function runLive(useOverrideCheck) {
+      if (IS_BUSY) return;
+      const dom = elDomain.value;
+      const model = elModel.value;
+      const method = elMethod.value;
+      if (!useOverrideCheck && !LIVE_SUPPORTED_METHODS.has(method)) {
+        elToast.textContent = `Method "${method}" is a cached baseline; select a CliffRSI-Agent mode to run live bisection.`;
+        return;
+      }
+      cancelPendingReplay();
+      const tid = elTask.value;
+      const verifierMode = (useOverrideCheck || method.includes('cold_start')) ? 'cold_start' : 'sandbox';
+      const finderMode = method.includes('linear') ? 'linear' : (method.includes('single') ? 'single_clause' : 'bisect');
+      const enableGate = method !== 'ablation_no_gate';
+      const useScaffold = method !== 'ablation_no_scaffold';
+      const overrideCode = useOverrideCheck ? document.getElementById('checker-editor').value : null;
+
+      const domInfo = CATALOG.domains[dom];
+      CURRENT_TASK_META = [...domInfo.train_tasks, ...domInfo.test_tasks].find(x => x.task_id === tid) || CURRENT_TASK_META;
+      CURRENT_SKILLS = [];
+      document.getElementById('probe-tbody').innerHTML = `<tr><td colspan="5" style="color:#64748b;">Streaming live probes...</td></tr>`;
+      document.getElementById('div-banner').textContent = `Running live ${finderMode} (${verifierMode}) on ${tid}...`;
+
+      const liveState = { rollouts: 0, fullPassed: null, basePassed: null, passingBase: [], cliffClause: null, bridgedClauses: [], probes: [] };
+      renderLiveStreamState(liveState);
+      setBusy(true);
+
+      try {
+        elToast.textContent = `Streaming live ${finderMode} (${verifierMode}) on ${model} (${tid})...`;
+        const resp = await fetch('/api/evolve_stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            domain: dom,
+            task_id: tid,
+            model: model,
+            finder_mode: finderMode,
+            verifier_mode: verifierMode,
+            enable_non_regression_gate: enableGate,
+            use_trajectory_scaffold: useScaffold,
+            max_rollout_budget: 16,
+            override_checker_code: overrideCode || '',
+            persist_session: true
+          })
+        });
+        if (!resp.ok || !resp.body) {
+          elToast.textContent = `Live run failed: HTTP ${resp.status}`;
+          return;
+        }
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buf = '';
+        let finalPayload = null;
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += decoder.decode(value, { stream: true });
+          const parts = buf.split('\n\n');
+          buf = parts.pop() || '';
+          for (const chunk of parts) {
+            if (!chunk.startsWith('data: ')) continue;
+            const ev = JSON.parse(chunk.slice(6));
+            liveState.rollouts = ev.rollouts ?? liveState.rollouts;
+            if (ev.type === 'endpoint_full') {
+              liveState.fullPassed = ev.passed;
+              renderLiveStreamState(liveState);
+              elToast.textContent = `[Rollout #${ev.rollouts}] T(F) = ${ev.passed ? 'PASS' : 'FAIL'} (${ev.latency_s}s)...`;
+            } else if (ev.type === 'endpoint_base') {
+              liveState.basePassed = ev.passed;
+              renderLiveStreamState(liveState);
+              elToast.textContent = `[Rollout #${ev.rollouts}] T(empty) = ${ev.passed ? 'PASS' : 'FAIL'} — bisecting...`;
+            } else if (ev.type === 'probe') {
+              const p = ev.probe;
+              liveState.probes.push(p);
+              if (p.passed && finderMode !== 'single_clause') liveState.passingBase = p.tested_clauses || [];
+              renderLiveStreamState(liveState);
+              elToast.textContent = `[Rollout #${ev.rollouts}] Probe #${p.probe_index} on [${p.tested_clauses.join(',')}] -> ${p.passed ? 'PASS' : 'FAIL'} (${ev.latency_s}s)`;
+            } else if (ev.type === 'cliff_isolated') {
+              liveState.passingBase = ev.passing_base || [];
+              liveState.cliffClause = ev.cliff_clause_id;
+              renderLiveStreamState(liveState);
+              elToast.textContent = `[Rollout #${ev.rollouts}] Cliff isolated at ${ev.cliff_clause_id} over P=[${ev.passing_base.join(',')}] — stepping...`;
+            } else if (ev.type === 'bridge_attempt') {
+              if (ev.passed) {
+                liveState.bridgedClauses.push(ev.cliff_clause_id);
+                liveState.cliffClause = null;
+              }
+              renderLiveStreamState(liveState);
+              elToast.textContent = `[Rollout #${ev.rollouts}] Bridge #${ev.attempt} across ${ev.cliff_clause_id} -> ${ev.passed ? 'BRIDGED' : 'RETRY'} (${ev.latency_s}s)`;
+            } else if (ev.type === 'complete') {
+              finalPayload = ev;
+            } else if (ev.type === 'error') {
+              elToast.textContent = `Live stream error: ${ev.detail}`;
+              return;
+            }
+          }
+        }
+        if (!finalPayload) return;
+        CURRENT_TASK_META = finalPayload.task_meta;
+        CURRENT_RESULT = finalPayload.result;
+        CURRENT_SKILLS = finalPayload.skill_bank || [];
+        ACTIVE_CLIFF_IDX = 0;
+        renderAll(null);
+        const wall = CURRENT_RESULT.wall_clock_s ?? CURRENT_RESULT.total_latency_s;
+        elToast.textContent = `Completed live CliffRSI-Agent stream on ${tid} (${CURRENT_RESULT.total_rollouts} rollouts, ${wall}s wall-clock)`;
+      } catch (err) {
+        elToast.textContent = `Live stream exception: ${err}`;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    const DEFAULT_HITL_ALERT = 'In Cold-Start mode, the agent synthesizes isolated <code>self_check(clause_id, output, context)</code> assertions. If a noisy check stalls bisection, edit that single branch below and re-run without labeling trajectories.';
+
+    function renderEmptyWithMeta(msg) {
+      document.getElementById('kpi-pills').innerHTML = `<span class="pill warn">${esc(msg)}</span>`;
+      document.getElementById('cliff-tabs').innerHTML = `<span class="mono" style="color:#64748b;">No run loaded</span>`;
+      document.getElementById('probe-complexity-badge').textContent = '0 probes';
+      document.getElementById('probe-tbody').innerHTML =
+        `<tr><td colspan="5" style="color:#64748b;">${esc(msg)}</td></tr>`;
+      document.getElementById('div-banner').textContent = 'Run Live Bisection or select a cached run to inspect 3-way trajectory divergence.';
+      document.getElementById('prefix-label').textContent = 'P = [] | f* = -';
+      document.getElementById('pane-pos').textContent = CURRENT_TASK_META ? `Base Task:\n${CURRENT_TASK_META.base_prompt}` : 'No trace loaded.';
+      document.getElementById('final-verdict-label').textContent = 'Ready';
+      document.getElementById('pane-final').textContent = 'No trace loaded.';
+      const checkPill = document.getElementById('check-status-pill');
+      checkPill.className = 'pill';
+      checkPill.textContent = 'Verifier Ready';
+      document.getElementById('hitl-alert').innerHTML = DEFAULT_HITL_ALERT;
+      document.getElementById('skill-list').innerHTML =
+        `<div style="color:#64748b;font-size:12px;">No retained skills in bank for this state.</div>`;
+      document.getElementById('transfer-result').textContent = 'Ready';
+      if (!CURRENT_TASK_META) {
+        document.getElementById('checker-editor').value = '# Select a task to inspect clauses or Cold-Start checks.';
+        syncLiveMethodButtons();
+        return;
+      }
+      document.getElementById('selected-clause-desc').innerHTML =
+        `<strong>[${esc(CURRENT_TASK_META.clauses[0].clause_id)}] ${esc(CURRENT_TASK_META.clauses[0].title)}:</strong> ${esc(CURRENT_TASK_META.clauses[0].description)}`;
+      document.getElementById('checker-editor').value =
+        `# Ready for ${CURRENT_TASK_META.task_id}. Click "Run Live Bisection" to execute:\n\n` +
+        CURRENT_TASK_META.clauses.map(c => `# [${c.clause_id}] ${c.title}: ${c.description}`).join('\n');
+      const lat = document.getElementById('clause-lattice');
+      lat.innerHTML = `<span class="c-node">BASE</span>` +
+        CURRENT_TASK_META.clauses.map(c =>
+          `<span class="arrow-sep">→</span><span class="c-node" data-cid="${c.clause_id}">${c.clause_id}</span>`
+        ).join('');
+      bindClauseClicks();
+      syncLiveMethodButtons();
+    }
+
+    function bindClauseClicks() {
+      if (!CURRENT_TASK_META) return;
+      document.querySelectorAll('.c-node[data-cid]').forEach(node => {
+        node.addEventListener('click', () => {
+          const cid = node.getAttribute('data-cid');
+          const cObj = CURRENT_TASK_META.clauses.find(x => x.clause_id === cid);
+          if (cObj) {
+            document.getElementById('selected-clause-desc').innerHTML =
+              `<strong>[${esc(cObj.clause_id)}] ${esc(cObj.title)}</strong> <span class="mono" style="color:#64748b;">(${esc(cObj.family)})</span><br/>${esc(cObj.description)}`;
+          }
+        });
+      });
+    }
+
+    function renderAll(cellMetrics) {
+      const r = CURRENT_RESULT;
+      if (!r || !CURRENT_TASK_META) return;
+
+      const initBadge = r.initial_gold_passed
+        ? `<span class="pill pass">Initial T(F): PASS</span>`
+        : `<span class="pill fail">Initial T(F): FAIL</span>`;
+      const finBadge = r.final_gold_passed
+        ? `<span class="pill pass">Stepped T(F): PASS ✓</span>`
+        : `<span class="pill fail">Stepped T(F): FAIL</span>`;
+      const cliffs = r.cliffs_found || [];
+      const avgP = cliffs.length
+        ? (cliffs.reduce((acc, c) => acc + (c.probes ? c.probes.length : 0), 0) / cliffs.length).toFixed(1)
+        : '0.0';
+      const cellStr = cellMetrics
+        ? `<span class="pill indigo">Cell Train: ${cellMetrics.train_init_pass}/${cellMetrics.train_n} → ${cellMetrics.train_final_pass}/${cellMetrics.train_n} (${cellMetrics.train_final_rate}%) | Held-Out: ${cellMetrics.test_pass}/${cellMetrics.test_n} (${cellMetrics.test_rate}%)</span>`
+        : '';
+
+      document.getElementById('kpi-pills').innerHTML = `
+        ${initBadge}
+        <span>→</span>
+        ${finBadge}
+        <span class="pill">Rollouts: ${r.total_rollouts} / 16</span>
+        <span class="pill">Cliffs Bisected: ${cliffs.length} (${avgP} probes/cliff)</span>
+        <span class="pill">Skills Banked: ${CURRENT_SKILLS.length}</span>
+        ${cellStr}
+      `;
+
+      const tabsEl = document.getElementById('cliff-tabs');
+      if (cliffs.length > 0) {
+        tabsEl.innerHTML = cliffs.map((c, idx) =>
+          `<button class="cliff-tab ${idx === ACTIVE_CLIFF_IDX ? 'active' : ''}" data-idx="${idx}">
+            Cliff #${c.cliff_index}: ${esc(c.cliff_clause_id)} ${c.bridged ? '✓' : '✗'}
+          </button>`
+        ).join('');
+        tabsEl.querySelectorAll('.cliff-tab').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ACTIVE_CLIFF_IDX = parseInt(btn.getAttribute('data-idx'), 10);
+            renderAll(cellMetrics);
+          });
+        });
+      } else {
+        tabsEl.innerHTML = `<span class="mono" style="color:#64748b;">${r.initial_gold_passed ? 'Passed T(F) on initial rollout (0 cliffs)' : 'No bisection cliffs recorded'}</span>`;
+      }
+
+      const activeCliff = cliffs[ACTIVE_CLIFF_IDX] || null;
+      const pBase = activeCliff ? (activeCliff.passing_base || []) : (r.final_gold_passed ? CURRENT_TASK_META.clauses.map(c => c.clause_id) : []);
+      const prefixSet = new Set(pBase);
+      const bridgedSet = new Set(cliffs.filter(c => c.bridged).map(c => c.cliff_clause_id));
+      const targetCid = activeCliff ? activeCliff.cliff_clause_id : null;
+
+      const inferredBasePass = (r.base_passed !== undefined && r.base_passed !== null)
+        ? r.base_passed
+        : (cliffs.length > 0 || r.initial_gold_passed || r.final_gold_passed);
+      const baseLabel = (r.base_passed === null && r.total_rollouts <= 1 && !r.initial_gold_passed)
+        ? 'BASE = ?'
+        : (inferredBasePass ? 'BASE = 1' : 'BASE = 0');
+      const baseClass = (baseLabel === 'BASE = 1') ? 'c-node pass-prefix' : (baseLabel === 'BASE = 0' ? 'c-node cliff-target' : 'c-node');
+
+      const lat = document.getElementById('clause-lattice');
+      lat.innerHTML = `<span class="${baseClass}" title="Core task T(empty) verdict">${baseLabel}</span>` +
+        CURRENT_TASK_META.clauses.map(c => {
+          let cls = 'c-node';
+          if (c.clause_id === targetCid) cls += ' cliff-target';
+          else if (bridgedSet.has(c.clause_id)) cls += ' bridged-node';
+          else if (prefixSet.has(c.clause_id)) cls += ' pass-prefix';
+          return `<span class="arrow-sep">→</span><span class="${cls}" data-cid="${c.clause_id}">${c.clause_id}</span>`;
+        }).join('') +
+        `<span class="arrow-sep">→</span><span class="c-node ${r.final_gold_passed ? 'pass-prefix' : 'cliff-target'}">FULL = ${r.final_gold_passed ? '1' : '0'}</span>`;
+      bindClauseClicks();
+
+      const ft = r.final_trace || {};
+      let finalPreview = '';
+      if (ft.final_output && ft.final_output.code) {
+        finalPreview = ft.final_output.code;
+      } else if (ft.steps && ft.steps.length > 0) {
+        const writeSteps = ft.steps.filter(st => !/^(get_|list_)/.test(st.action || ''));
+        const shownSteps = (writeSteps.length > 0 ? writeSteps : ft.steps);
+        finalPreview = shownSteps.map(st => `${st.action} -> ${JSON.stringify(st.observation)}`).join('\n') +
+          `\nFinal DB: ${JSON.stringify(ft.final_output && ft.final_output.final_db)}`;
+      } else if (ft.final_output && ft.final_output.schedule) {
+        finalPreview = `Schedule: ${JSON.stringify(ft.final_output.schedule)}\nVerifier: ${ft.gold_feedback || ft.feedback}`;
+      } else {
+        finalPreview = ft.raw_response || JSON.stringify(ft.final_output, null, 2);
+      }
+
+      if (activeCliff) {
+        const isPaper = document.body.classList.contains('paper');
+        const cObj = CURRENT_TASK_META.clauses.find(x => x.clause_id === activeCliff.cliff_clause_id);
+        document.getElementById('selected-clause-desc').innerHTML = isPaper
+          ? `<strong>Cliff [${esc(activeCliff.cliff_clause_id)}] (${esc(cObj ? cObj.title : '')}):</strong> Refund collected tax at <code>sales_tax_bps</code> on post-promo base.`
+          : `<strong>Pinpointed 1-Clause Cliff [${esc(activeCliff.cliff_clause_id)}] (${esc(cObj ? cObj.title : '')}):</strong> ${esc(activeCliff.cliff_clause_text)}`;
+        document.getElementById('probe-complexity-badge').textContent = isPaper
+          ? `${activeCliff.probes.length} probes → ${activeCliff.cliff_clause_id}`
+          : `${activeCliff.probes.length} bisection probes → isolated ${activeCliff.cliff_clause_id}`;
+        document.getElementById('probe-tbody').innerHTML = activeCliff.probes.map(p => {
+          const rawFb = (p.feedback || '').slice(0, 120);
+          const dispFb = isPaper
+            ? rawFb.replace('Cash refund mismatch: expected ', 'Exp ').replace(' cents, got ', '¢, got ').replace(' cents.', '¢').replace('All active OpsFlow clauses satisfied.', 'All active clauses pass.')
+            : rawFb;
+          return `
+          <tr>
+            <td class="mono">#${p.probe_index ?? p.probe_idx}</td>
+            <td class="mono">{${(p.tested_clauses || []).join(isPaper ? ',' : ', ')}}</td>
+            <td><span class="pill ${p.passed ? 'pass' : 'fail'}" style="padding:1px 6px;font-size:10.5px;">${p.passed ? 'PASS (1)' : 'FAIL (0)'}</span></td>
+            <td class="mono">${esc(p.action_taken ?? p.decision)}</td>
+            <td style="color:#475569;">${esc(dispFb)}</td>
+          </tr>
+        `;
+        }).join('');
+
+        const bridgedHeadline = activeCliff.bridged ? extractBridgedHeadline(activeCliff.trace_bridged_summary) : '';
+        document.getElementById('div-banner').innerHTML = isPaper
+          ? `<strong>Step ${activeCliff.divergence_step} Diff:</strong> τ⁺(P) issued <code>22,476¢</code>; failing τ⁻(P∪{C3}) issued <code>21,396¢</code>; bridged τ̂⁺ issued <code>23,475¢</code>.`
+          : `<strong>Divergence &amp; Step (Step ${activeCliff.divergence_step}):</strong> ${esc(activeCliff.divergence_summary)}${esc(bridgedHeadline)}`;
+        document.getElementById('prefix-label').textContent = isPaper
+          ? `P=[${pBase.join(',') || 'BASE'}], f*=${activeCliff.cliff_clause_id}`
+          : `P = [${pBase.join(', ') || 'BASE'}] | f* = ${activeCliff.cliff_clause_id}`;
+        document.getElementById('pane-pos').textContent =
+          `=== τ⁺(P = [${pBase.join(', ') || 'BASE'}]) Passing Scaffold ===\n` +
+          `${compactTraceView(activeCliff.trace_pos_summary)}\n\n` +
+          `=== τ⁻(P ∪ {${activeCliff.cliff_clause_id}}) Failing Attempt ===\n` +
+          `${compactTraceView(activeCliff.trace_neg_summary)}`;
+
+        document.getElementById('final-verdict-label').textContent = isPaper
+          ? `${activeCliff.bridged ? 'Bridged ✓' : 'Unbridged'} | ${r.final_gold_passed ? 'PASS ✓' : 'FAIL'}`
+          : `${activeCliff.bridged ? 'Step Bridged ✓' : 'Step Unbridged ✗'} | T(F): ${r.final_gold_passed ? 'GOLD PASS ✓' : 'FAIL'}`;
+        document.getElementById('pane-final').textContent =
+          `=== τ̂⁺(P ∪ {${activeCliff.cliff_clause_id}}) Stepped Bridge ===\n` +
+          `${compactTraceView(activeCliff.trace_bridged_summary)}\n\n` +
+          `=== Final Full-Spec T(F) Outcome ===\n` +
+          `${finalPreview}`;
+      } else {
+        document.getElementById('probe-tbody').innerHTML =
+          `<tr><td colspan="5" style="color:#64748b;">${r.initial_gold_passed ? 'Task passed full K=8 specification on Rollout #1; bisection not needed.' : 'No cliff bisection probes executed on this run.'}</td></tr>`;
+        document.getElementById('div-banner').textContent =
+          r.initial_gold_passed ? 'Initial trajectory satisfied all K = 8 clauses.' : `Feedback: ${(r.final_trace && r.final_trace.feedback) || ''}`;
+        document.getElementById('pane-pos').textContent = `Base Task:\n${CURRENT_TASK_META.base_prompt}`;
+        document.getElementById('final-verdict-label').textContent =
+          r.final_gold_passed ? 'GOLD PASS ✓' : `FAILED: ${(ft.gold_failed_clauses || []).join(', ')}`;
+        document.getElementById('pane-final').textContent = finalPreview;
+      }
+
+      // Panel 3: Cold-Start Self-Check Inspector
+      const checkPill = document.getElementById('check-status-pill');
+      const editor = document.getElementById('checker-editor');
+      document.getElementById('hitl-alert').innerHTML = DEFAULT_HITL_ALERT;
+      if (r.synthesized_checker_code) {
+        editor.value = r.synthesized_checker_code;
+        if (r.final_self_passed && r.final_gold_passed) {
+          checkPill.className = 'pill pass';
+          checkPill.textContent = 'Self-Check & Gold Verified ✓';
+        } else if (r.final_self_passed && !r.final_gold_passed) {
+          checkPill.className = 'pill warn';
+          checkPill.textContent = 'Illusory Pass Detected (Edit 1 Check)';
+          document.getElementById('hitl-alert').innerHTML =
+            `<strong style="color:var(--warn);">⚠ Self-Check Discrepancy Flagged:</strong> Self-check reported PASS, whereas offline audit flagged <code>${esc((ft.gold_failed_clauses || []).join(', '))}</code>. Tighten that single branch below and click Re-Run.`;
+        } else {
+          checkPill.className = 'pill fail';
+          checkPill.textContent = 'Halted on Self-Check (Inspect/Edit)';
+        }
+      } else {
+        checkPill.className = 'pill indigo';
+        checkPill.textContent = document.body.classList.contains('paper') ? 'Sandbox Verifier Active' : 'Deterministic Sandbox Verifier Active';
+        editor.value = `# Deterministic Sandbox Verifier active for ${CURRENT_TASK_META.task_id}.\n# Switch "Method / Verifier" to Cold-Start Self-Check to inspect or edit isolated Python checks:\n\n` +
+          CURRENT_TASK_META.clauses.map(c => `# [${c.clause_id}] ${c.title}: ${c.description}`).join('\n');
+      }
+
+      // Panel 4: Skill Bank
+      const sList = document.getElementById('skill-list');
+      if (CURRENT_SKILLS.length === 0) {
+        sList.innerHTML = `<div style="color:#64748b;font-size:12px;">No retained skills in bank for this run.</div>`;
+      } else {
+        const isPaper = document.body.classList.contains('paper');
+        sList.innerHTML = CURRENT_SKILLS.map(s => {
+          let gateLabel = isPaper ? 'Frontier + Full-Spec ✓' : 'Frontier + Full-Spec Gated ✓';
+          let gateCls = 'pill pass';
+          if (s.verified_non_regression === false) {
+            gateLabel = 'Ungated';
+            gateCls = 'pill warn';
+          } else if (s.anchor_checked) {
+            gateLabel = isPaper ? 'Frontier + Anchor ✓' : 'Frontier + Anchor Gated ✓';
+          }
+          const trig = (isPaper && s.skill_id === 'S01') ? 'Tax/fee refund clause active on discounted merchandise.' : s.trigger;
+          const pit = (isPaper && s.skill_id === 'S01') ? 'Subtracting tax from refund or taxing pre-discount price.' : s.pitfall;
+          const rem = (isPaper && s.skill_id === 'S01') ? 'Add collected tax at sales_tax_bps on post-discount base.' : s.remedy;
+          return `
+            <div class="skill-card">
+              <div class="skill-card-head">
+                <span>${esc(s.skill_id)} · [${esc(s.cliff_clause_id || s.clause_id)} · ${esc(s.source_task_id || '')}]</span>
+                <span class="${gateCls}" style="font-size:10.5px;padding:1px 6px;">${gateLabel}</span>
+              </div>
+              <div class="skill-row"><span class="skill-tag tag-when">WHEN</span> ${esc(trig)}</div>
+              <div class="skill-row"><span class="skill-tag tag-avoid">AVOID</span> ${esc(pit)}</div>
+              <div class="skill-row"><span class="skill-tag tag-do">DO</span> ${esc(rem)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+      syncLiveMethodButtons();
+    }
+
+    async function runTransferProbe() {
+      if (IS_BUSY) return;
+      const dom = elDomain.value;
+      const targetModel = document.getElementById('sel-transfer-model').value;
+      const targetTask = elTransferTask.value;
+      const outEl = document.getElementById('transfer-result');
+      setBusy(true);
+      try {
+        outEl.textContent = `Testing ${targetModel} on ${targetTask}...`;
+        const resp = await fetch('/api/transfer_test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            domain: dom,
+            task_id: targetTask,
+            target_model: targetModel,
+            skills: CURRENT_SKILLS
+          })
+        });
+        if (!resp.ok) {
+          outEl.textContent = `Transfer probe HTTP ${resp.status}`;
+          return;
+        }
+        const data = await resp.json();
+        const zs = data.zero_shot.final_gold_passed ? 'PASS' : 'FAIL';
+        const ws = data.with_skills.final_gold_passed ? 'PASS ✓' : 'FAIL';
+        outEl.textContent = `Zero-Shot: ${zs} → +CliffSkills (${data.retrieved_skills.length}): ${ws}`;
+      } catch (err) {
+        outEl.textContent = `Transfer error: ${err}`;
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function exportSkills() {
+      const blob = new Blob([JSON.stringify(CURRENT_SKILLS, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `cliffrsi_skills_${elDomain.value}_${elModel.value}.json`;
+      a.click();
+    }
+
+    init();
+  </script>
+</body>
+</html>

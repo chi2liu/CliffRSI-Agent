@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cliffrsi-agent"
+version = "0.1.0"
+description = "CliffRSI-Agent: Recursive self-improving agent workbench and SDK via pass-fail clause bisection and contrastive stepping"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Apache-2.0" }
+keywords = [
+    "rsi",
+    "recursive-self-improvement",
+    "self-improving-agents",
+    "self-evolving-agents",
+    "llm-agents",
+    "bisection",
+    "skill-distillation",
+]
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+    "pydantic>=2.5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "httpx>=0.27.0",
+]
+
+[project.scripts]
+cliffrsi-server = "cliffrsi.server:main"
+
+[tool.setuptools.packages.find]
+include = ["cliffrsi*"]
+
+[tool.setuptools.package-data]
+cliffrsi = ["static/*.html"]
